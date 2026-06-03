@@ -31,6 +31,7 @@ export interface FleetInstance {
   image: string;
   profile?: string;
   pid?: number;            // profile mode only
+  gatewayTlsEnabled?: boolean;
 }
 
 export interface BackendError {

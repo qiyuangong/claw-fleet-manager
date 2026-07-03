@@ -103,17 +103,34 @@ export class ProfileBackend implements DeploymentBackend {
       await this.ensureWorkspaceInitialized(entry).catch((err) => {
         this.log?.warn({ err, profile: entry.name }, 'Failed to align profile workspace files');
       });
+      let shouldAutoRestart = false;
       if (entry.pid !== null) {
         const alive = await this.isPidAlive(entry.pid, entry.name);
         if (!alive) {
           entry.pid = null;
           if (this.cfg.autoRestart) {
-            this.log?.info({ profile: entry.name }, 'Dead PID found on startup, will restart');
-            void this.start(entry.name).catch((err) => {
-              this.log?.error({ err, profile: entry.name }, 'Auto-restart on startup failed');
-            });
+            shouldAutoRestart = true;
           }
         }
+      }
+      if (entry.pid === null) {
+        const adoption = await this.detectHealthyGatewayOnPort(entry);
+        if (adoption.adopted) {
+          entry.pid = adoption.pid;
+          this.processStartTimes.set(entry.name, this.processStartTimes.get(entry.name) ?? Date.now());
+          this.instanceStatus.set(entry.name, 'running');
+          this.log?.info(
+            { profile: entry.name, port: entry.port, pid: adoption.pid ?? null },
+            'Adopted already-running profile gateway',
+          );
+          continue;
+        }
+      }
+      if (shouldAutoRestart) {
+        this.log?.info({ profile: entry.name }, 'Dead PID found on startup, will restart');
+        void this.start(entry.name).catch((err) => {
+          this.log?.error({ err, profile: entry.name }, 'Auto-restart on startup failed');
+        });
       }
     }
     this.saveRegistry();

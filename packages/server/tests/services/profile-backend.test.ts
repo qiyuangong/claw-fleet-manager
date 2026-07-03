@@ -833,6 +833,46 @@ describe('ProfileBackend — runtime env', () => {
     expect(status.instances[0]?.status).toBe('running');
   });
 
+  it('initialize() adopts an already-healthy gateway when the registry pid is missing', async () => {
+    const registry = JSON.stringify({
+      profiles: {
+        main: {
+          name: 'main',
+          port: 18789,
+          pid: null,
+          configPath: '/custom/configs/main/openclaw.json',
+          stateDir: '/custom/states/main',
+        },
+      },
+      nextPort: 18809,
+    });
+    vi.mocked(fs.readFileSync).mockReturnValue(registry);
+    const mockChild = { on: vi.fn(), unref: vi.fn(), pid: 12345, stdout: null, stderr: null };
+    vi.mocked(childProcess.spawn).mockReturnValue(mockChild as any);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
+    vi.mocked(childProcess.execFile).mockImplementation((file: any, _args: any, optionsOrCb: any, maybeCb?: any) => {
+      const cb = typeof optionsOrCb === 'function' ? optionsOrCb : maybeCb;
+      if (file === 'which') {
+        cb(null, '/usr/local/bin/openclaw\n', '');
+        return {} as any;
+      }
+      if (file === 'lsof') {
+        cb(null, '45678\n', '');
+        return {} as any;
+      }
+      cb(null, '', '');
+      return {} as any;
+    });
+
+    const backend = makeBackend();
+    await backend.initialize();
+
+    expect(childProcess.spawn).not.toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalledWith('http://127.0.0.1:18789/healthz', expect.any(Object));
+    const status = await backend.refresh();
+    expect(status.instances[0]?.status).toBe('running');
+  });
+
   it('stop() kills descendant processes and does not auto-restart an intentional stop', async () => {
     const killSpy = vi.spyOn(process, 'kill')
       .mockImplementation((pid: number, signal?: NodeJS.Signals | 0) => {

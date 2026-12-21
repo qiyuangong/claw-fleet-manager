@@ -103,17 +103,34 @@ export class ProfileBackend implements DeploymentBackend {
       await this.ensureWorkspaceInitialized(entry).catch((err) => {
         this.log?.warn({ err, profile: entry.name }, 'Failed to align profile workspace files');
       });
+      let shouldAutoRestart = false;
       if (entry.pid !== null) {
         const alive = await this.isPidAlive(entry.pid, entry.name);
         if (!alive) {
           entry.pid = null;
           if (this.cfg.autoRestart) {
-            this.log?.info({ profile: entry.name }, 'Dead PID found on startup, will restart');
-            void this.start(entry.name).catch((err) => {
-              this.log?.error({ err, profile: entry.name }, 'Auto-restart on startup failed');
-            });
+            shouldAutoRestart = true;
           }
         }
+      }
+      if (entry.pid === null) {
+        const adoption = await this.detectHealthyGatewayOnPort(entry);
+        if (adoption.adopted) {
+          entry.pid = adoption.pid;
+          this.processStartTimes.set(entry.name, this.processStartTimes.get(entry.name) ?? Date.now());
+          this.instanceStatus.set(entry.name, 'running');
+          this.log?.info(
+            { profile: entry.name, port: entry.port, pid: adoption.pid ?? null },
+            'Adopted already-running profile gateway',
+          );
+          continue;
+        }
+      }
+      if (shouldAutoRestart) {
+        this.log?.info({ profile: entry.name }, 'Dead PID found on startup, will restart');
+        void this.start(entry.name).catch((err) => {
+          this.log?.error({ err, profile: entry.name }, 'Auto-restart on startup failed');
+        });
       }
     }
     this.saveRegistry();
@@ -232,7 +249,14 @@ export class ProfileBackend implements DeploymentBackend {
     await this.withInstanceLock(id, async () => {
       const entry = this.registry.profiles[id];
       if (!entry) throw new Error(`Profile "${id}" not found`);
-      if (entry.pid === null) return;
+      if (entry.pid === null) {
+        entry.pid = await this.getListeningPid(entry.port);
+        if (entry.pid === null) {
+          this.log?.warn({ profile: id, port: entry.port }, 'Cannot stop profile gateway because its PID could not be resolved');
+          return;
+        }
+        this.saveRegistry();
+      }
 
       this.stopping.add(id);
       await this.killProcess(entry.pid);
@@ -539,19 +563,37 @@ export class ProfileBackend implements DeploymentBackend {
     let health: FleetInstance['health'] = 'none';
     let status: FleetInstance['status'] = this.instanceStatus.get(entry.name) ?? 'stopped';
 
-    if (entry.pid !== null) {
-      try {
-        const res = await fetch(`http://127.0.0.1:${entry.port}/healthz`);
-        health = res.ok ? 'healthy' : 'unhealthy';
-        status = res.ok ? 'running' : 'unhealthy';
-      } catch {
-        // healthz unreachable — check PID
+    try {
+      const res = await fetch(`http://127.0.0.1:${entry.port}/healthz`);
+      if (res.ok) {
+        health = 'healthy';
+        status = 'running';
+        this.instanceStatus.set(entry.name, 'running');
+        if (entry.pid === null) {
+          const recoveredPid = await this.getListeningPid(entry.port);
+          if (recoveredPid !== null) {
+            entry.pid = recoveredPid;
+            this.saveRegistry();
+          }
+        }
+      } else if (entry.pid !== null || status === 'running') {
+        health = 'unhealthy';
+        status = 'unhealthy';
+        this.instanceStatus.set(entry.name, 'unhealthy');
+      }
+    } catch {
+      // healthz unreachable — check PID when we have one
+      if (entry.pid !== null) {
         const alive = await this.isPidAlive(entry.pid, entry.name);
         status = alive ? 'running' : 'stopped';
         if (!alive) {
           entry.pid = null;
+          this.instanceStatus.set(entry.name, 'stopped');
           this.saveRegistry();
         }
+      } else {
+        status = 'stopped';
+        this.instanceStatus.set(entry.name, 'stopped');
       }
     }
 

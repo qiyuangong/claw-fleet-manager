@@ -29,6 +29,8 @@ ADMIN_PASSWORD='<your-strong-password>' ./scripts/docker-deploy.sh
 - 脚本会挂载 `/var/run/docker.sock`，fleet manager 将直接控制宿主机的 Docker daemon。
 - 脚本会将数据目录以**相同的绝对路径**挂载到容器内，这是 manager 创建 Docker bind mount 正常工作的必要条件。
 - 新托管实例默认使用的 OpenClaw 镜像为 `openclaw:local`。
+- OpenClaw Docker 实例已验证 `ghcr.io/openclaw/openclaw:2026.12.16`。
+- Hermes Docker 实例默认使用 `nousresearch/hermes-agent:latest`，已验证 Hermes Agent `v1.0.8`。
 
 ## 环境变量覆盖
 

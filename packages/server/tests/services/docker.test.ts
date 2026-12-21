@@ -273,7 +273,7 @@ describe('DockerService', () => {
       name: 'hermes-lab',
       index: 3,
       runtime: 'hermes',
-      image: 'ghcr.io/nousresearch/hermes-agent:latest',
+      image: 'nousresearch/hermes-agent:latest',
       gatewayPort: 0,
       token: '',
       timezone: 'UTC',
@@ -298,6 +298,8 @@ describe('DockerService', () => {
       HostConfig: expect.objectContaining({
         Binds: ['/tmp/hermes-lab:/opt/data'],
         PortBindings: undefined,
+        ReadonlyRootfs: false,
+        CapDrop: undefined,
       }),
     }));
     expect(createdContainer.start).toHaveBeenCalled();

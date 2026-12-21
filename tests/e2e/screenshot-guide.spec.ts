@@ -150,7 +150,7 @@ const instances: FleetInstance[] = [
     memory: { used: 0, limit: 1024 * 1024 * 1024 },
     disk: { config: 1024 * 1024 * 20, workspace: 1024 * 1024 * 94 },
     health: 'none',
-    image: 'ghcr.io/nousresearch/hermes-agent:latest',
+    image: 'nousresearch/hermes-agent:latest',
   },
 ];
 

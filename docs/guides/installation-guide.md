@@ -58,6 +58,8 @@ For `openclaw` installation, follow the official OpenClaw docs:
 
 - [Install OpenClaw](https://docs.openclaw.ai/install)
 
+This manager release is verified with OpenClaw `2026.12.16`. Profile instances run the host OpenClaw binary, so use the Node.js version required by that OpenClaw release.
+
 **Optional if you plan to use Docker later:**
 
 - Docker Desktop
@@ -116,6 +118,8 @@ If you plan to use Docker-backed instances later:
 - make sure Docker Desktop is installed and running
 - make sure you have an OpenClaw image available locally
 - the default local image tag used by the fleet manager is `openclaw:local`
+- OpenClaw Docker instances are verified with `ghcr.io/openclaw/openclaw:2026.12.16`; tag or configure that image as needed
+- Hermes Docker instances default to `nousresearch/hermes-agent:latest` and are verified with Hermes Agent `v1.0.8`
 
 ---
 

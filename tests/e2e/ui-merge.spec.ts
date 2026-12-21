@@ -589,7 +589,7 @@ test('Hermes docker instances hide OpenClaw-only tabs', async ({ page }) => {
         memory: { used: 1024 * 1024 * 256, limit: 1024 * 1024 * 1024 },
         disk: { config: 80, workspace: 120 },
         health: 'healthy',
-        image: 'ghcr.io/nousresearch/hermes-agent:latest',
+        image: 'nousresearch/hermes-agent:latest',
       },
     ],
   });
@@ -600,7 +600,7 @@ test('Hermes docker instances hide OpenClaw-only tabs', async ({ page }) => {
 
   await expect(page.getByRole('heading', { name: 'Instance Workspace' })).toBeVisible();
   await expect(page.getByText('Hermes', { exact: true })).toBeVisible();
-  await expect(page.getByText('ghcr.io/nousresearch/hermes-agent:latest')).toBeVisible();
+  await expect(page.getByText('nousresearch/hermes-agent:latest')).toBeVisible();
   await expect(tabRow.getByRole('button', { name: 'logs' })).toBeVisible();
   await expect(tabRow.getByRole('button', { name: 'config', exact: true })).toBeVisible();
   await expect(tabRow.getByRole('button', { name: 'metrics' })).toBeVisible();

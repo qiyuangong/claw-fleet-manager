@@ -58,6 +58,8 @@
 
 - [安装 OpenClaw](https://docs.openclaw.ai/install)
 
+本版本已验证 OpenClaw `2026.12.16`。Profile 实例会运行宿主机上的 OpenClaw，因此请使用该 OpenClaw 版本要求的 Node.js。
+
 **如果您之后计划使用 Docker，还需要：**
 
 - Docker Desktop
@@ -116,6 +118,8 @@
 - 确保 Docker Desktop 已安装并运行
 - 确保本地已有可用的 OpenClaw 镜像
 - Fleet Manager 默认使用的本地镜像标签为 `openclaw:local`
+- OpenClaw Docker 实例已验证 `ghcr.io/openclaw/openclaw:2026.12.16`，可按需打标签或改配置
+- Hermes Docker 实例默认使用 `nousresearch/hermes-agent:latest`，已验证 Hermes Agent `v1.0.8`
 
 ---
 

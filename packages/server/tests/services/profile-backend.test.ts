@@ -875,6 +875,62 @@ describe('ProfileBackend — runtime env', () => {
     expect(status.instances[0]?.pid).toBe(45678);
   });
 
+  it('refresh() keeps monitoring an adopted gateway whose pid could not be resolved', async () => {
+    const registry = JSON.stringify({
+      profiles: {
+        main: {
+          name: 'main',
+          port: 18789,
+          pid: null,
+          configPath: '/custom/configs/main/openclaw.json',
+          stateDir: '/custom/states/main',
+        },
+      },
+      nextPort: 18809,
+    });
+    vi.mocked(fs.readFileSync).mockReturnValue(registry);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
+
+    const backend = makeBackend();
+    vi.spyOn(backend as any, 'getListeningPid').mockResolvedValue(null);
+    await backend.initialize();
+
+    let status = await backend.refresh();
+    expect(status.instances[0]?.status).toBe('running');
+    expect(status.instances[0]?.pid).toBeUndefined();
+
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('unreachable')));
+    status = await backend.refresh();
+    expect(status.instances[0]?.status).toBe('stopped');
+  });
+
+  it('stop() resolves a missing pid from the profile port before killing the gateway', async () => {
+    const killSpy = vi.spyOn(process, 'kill').mockImplementation(() => true);
+    const backend = new ProfileBackend('/tmp/fleet', { ...config, autoRestart: false });
+    (backend as any).registry = {
+      profiles: {
+        main: {
+          name: 'main',
+          port: 18789,
+          pid: null,
+          configPath: '/custom/configs/main/openclaw.json',
+          stateDir: '/custom/states/main',
+        },
+      },
+      nextPort: 18809,
+    };
+    vi.spyOn(backend as any, 'getListeningPid').mockResolvedValue(45678);
+    (backend as any).listDescendantPids = vi.fn().mockResolvedValue([]);
+
+    try {
+      await backend.stop('main');
+      expect(killSpy).toHaveBeenCalledWith(45678, 'SIGTERM');
+      expect((backend as any).registry.profiles.main.pid).toBeNull();
+    } finally {
+      killSpy.mockRestore();
+    }
+  });
+
   it('initialize() adopts a healthy gateway when the recorded pid is dead', async () => {
     const registry = JSON.stringify({
       profiles: {

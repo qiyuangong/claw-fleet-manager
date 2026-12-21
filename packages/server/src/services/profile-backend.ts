@@ -249,7 +249,14 @@ export class ProfileBackend implements DeploymentBackend {
     await this.withInstanceLock(id, async () => {
       const entry = this.registry.profiles[id];
       if (!entry) throw new Error(`Profile "${id}" not found`);
-      if (entry.pid === null) return;
+      if (entry.pid === null) {
+        entry.pid = await this.getListeningPid(entry.port);
+        if (entry.pid === null) {
+          this.log?.warn({ profile: id, port: entry.port }, 'Cannot stop profile gateway because its PID could not be resolved');
+          return;
+        }
+        this.saveRegistry();
+      }
 
       this.stopping.add(id);
       await this.killProcess(entry.pid);
@@ -556,19 +563,37 @@ export class ProfileBackend implements DeploymentBackend {
     let health: FleetInstance['health'] = 'none';
     let status: FleetInstance['status'] = this.instanceStatus.get(entry.name) ?? 'stopped';
 
-    if (entry.pid !== null) {
-      try {
-        const res = await fetch(`http://127.0.0.1:${entry.port}/healthz`);
-        health = res.ok ? 'healthy' : 'unhealthy';
-        status = res.ok ? 'running' : 'unhealthy';
-      } catch {
-        // healthz unreachable — check PID
+    try {
+      const res = await fetch(`http://127.0.0.1:${entry.port}/healthz`);
+      if (res.ok) {
+        health = 'healthy';
+        status = 'running';
+        this.instanceStatus.set(entry.name, 'running');
+        if (entry.pid === null) {
+          const recoveredPid = await this.getListeningPid(entry.port);
+          if (recoveredPid !== null) {
+            entry.pid = recoveredPid;
+            this.saveRegistry();
+          }
+        }
+      } else if (entry.pid !== null || status === 'running') {
+        health = 'unhealthy';
+        status = 'unhealthy';
+        this.instanceStatus.set(entry.name, 'unhealthy');
+      }
+    } catch {
+      // healthz unreachable — check PID when we have one
+      if (entry.pid !== null) {
         const alive = await this.isPidAlive(entry.pid, entry.name);
         status = alive ? 'running' : 'stopped';
         if (!alive) {
           entry.pid = null;
+          this.instanceStatus.set(entry.name, 'stopped');
           this.saveRegistry();
         }
+      } else {
+        status = 'stopped';
+        this.instanceStatus.set(entry.name, 'stopped');
       }
     }
 

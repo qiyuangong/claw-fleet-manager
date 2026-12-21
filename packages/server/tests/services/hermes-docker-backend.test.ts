@@ -39,7 +39,7 @@ describe('HermesDockerBackend', () => {
       inspectContainer: vi.fn().mockResolvedValue({
         status: 'running',
         health: 'none',
-        image: 'ghcr.io/nousresearch/hermes-agent:latest',
+        image: 'nousresearch/hermes-agent:latest',
         uptime: 42,
       }),
       startContainer: vi.fn().mockResolvedValue(undefined),
@@ -53,7 +53,7 @@ describe('HermesDockerBackend', () => {
     backend = new HermesDockerBackend(
       mockDocker as any,
       {
-        image: 'ghcr.io/nousresearch/hermes-agent:latest',
+        image: 'nousresearch/hermes-agent:latest',
         mountPath: '/opt/data',
         env: { HERMES_LOG_LEVEL: 'debug' },
       },
@@ -76,7 +76,7 @@ describe('HermesDockerBackend', () => {
 
     expect(mockDocker.createManagedContainer).toHaveBeenCalledWith(expect.objectContaining({
       name: 'hermes-lab',
-      image: 'ghcr.io/nousresearch/hermes-agent:latest',
+      image: 'nousresearch/hermes-agent:latest',
       binds: [expect.stringContaining('hermes-lab:/opt/data')],
       extraEnv: expect.arrayContaining([
         'HERMES_HOME=/opt/data',
@@ -111,7 +111,7 @@ describe('HermesDockerBackend', () => {
       mode: 'docker',
       status: 'running',
       health: 'healthy',
-      image: 'ghcr.io/nousresearch/hermes-agent:latest',
+      image: 'nousresearch/hermes-agent:latest',
       runtimeCapabilities: expect.objectContaining({
         configEditor: true,
         logs: true,
@@ -141,7 +141,7 @@ describe('HermesDockerBackend', () => {
     backend = new HermesDockerBackend(
       mockDocker as any,
       {
-        image: 'ghcr.io/nousresearch/hermes-agent:latest',
+        image: 'nousresearch/hermes-agent:latest',
         mountPath: '/opt/data',
         env: { HERMES_LOG_LEVEL: 'debug' },
       },
@@ -176,7 +176,7 @@ describe('HermesDockerBackend', () => {
     const localBackend = new HermesDockerBackend(
       localDocker as any,
       {
-        image: 'ghcr.io/nousresearch/hermes-agent:latest',
+        image: 'nousresearch/hermes-agent:latest',
         mountPath: '/opt/data',
         env: {},
       },
@@ -195,5 +195,22 @@ describe('HermesDockerBackend', () => {
 
     await localBackend.shutdown();
     expect(clearIntervalSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('revealToken reads gateway.auth.token when present', async () => {
+    const homeDir = join(rootDir, 'hermes-lab');
+    mkdirSync(homeDir, { recursive: true });
+    writeFileSync(join(homeDir, 'config.yaml'), yaml.stringify({ gateway: { auth: { token: 'legacy-token' } } }));
+
+    await expect(backend.revealToken('hermes-lab')).resolves.toBe('legacy-token');
+  });
+
+  it('revealToken falls back to API_SERVER_KEY from the Hermes env file', async () => {
+    const homeDir = join(rootDir, 'hermes-lab');
+    mkdirSync(homeDir, { recursive: true });
+    writeFileSync(join(homeDir, 'config.yaml'), yaml.stringify({ gateway: null }));
+    writeFileSync(join(homeDir, '.env'), 'API_SERVER_KEY=hermes-api-key\n');
+
+    await expect(backend.revealToken('hermes-lab')).resolves.toBe('hermes-api-key');
   });
 });

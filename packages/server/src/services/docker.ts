@@ -179,6 +179,9 @@ export class DockerService {
     }
     const cmd = spec.command ?? ['openclaw', 'gateway', 'run', '--bind', 'lan', '--port', '18789'];
     const healthcheck = spec.healthcheck === undefined ? defaultOpenClawHealthcheck() : spec.healthcheck;
+    // Hermes Agent's s6 image needs a writable root filesystem and the default
+    // capability set so it can drop privileges into the hermes user.
+    const hardenRootfs = spec.runtime !== 'hermes';
 
     const container = await this.docker.createContainer({
       name: spec.name,
@@ -198,9 +201,9 @@ export class DockerService {
         PortBindings: Object.keys(portBindings).length > 0 ? portBindings : undefined,
         Init: true,
         RestartPolicy: { Name: 'unless-stopped' },
-        CapDrop: ['ALL'],
+        CapDrop: hardenRootfs ? ['ALL'] : undefined,
         SecurityOpt: ['no-new-privileges:true'],
-        ReadonlyRootfs: true,
+        ReadonlyRootfs: hardenRootfs,
         Tmpfs: {
           '/tmp': 'rw,nosuid,nodev,noexec',
         },

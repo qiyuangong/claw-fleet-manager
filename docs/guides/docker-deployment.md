@@ -29,6 +29,8 @@ Default result:
 - It mounts `/var/run/docker.sock`, so the manager controls the host Docker daemon.
 - The script mounts the data directory at the **same absolute host path** inside the container, which is required for Docker bind mounts created by the manager to work correctly.
 - The default OpenClaw image for new managed instances is `openclaw:local`.
+- OpenClaw Docker instances are verified with `ghcr.io/openclaw/openclaw:2026.12.16`.
+- Hermes Docker instances default to `nousresearch/hermes-agent:latest` and are verified with Hermes Agent `v1.0.8`.
 
 ## Overrides
 

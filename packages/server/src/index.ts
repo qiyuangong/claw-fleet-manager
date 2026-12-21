@@ -6,7 +6,7 @@ import fastifySwaggerUi from '@fastify/swagger-ui';
 import fastifyWebsocket from '@fastify/websocket';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { assertSafeAuthPassword, InsecureDefaultPasswordError, loadConfig, resolveConfigPath } from './config.js';
+import { assertSafeAuthPassword, DEFAULT_HERMES_DOCKER_IMAGE, InsecureDefaultPasswordError, loadConfig, resolveConfigPath } from './config.js';
 import { PreflightError, runPreflight } from './preflight.js';
 import { registerAuth } from './auth.js';
 import { configRoutes } from './routes/config.js';
@@ -134,7 +134,7 @@ const profileBackend = new ProfileBackend(config.fleetDir, config.profiles ?? {
 const hermesDockerBackend = new HermesDockerBackend(
   new DockerService(),
   config.hermesDocker ?? {
-    image: 'ghcr.io/nousresearch/hermes-agent:latest',
+    image: DEFAULT_HERMES_DOCKER_IMAGE,
     mountPath: '/opt/data',
     env: {},
   },

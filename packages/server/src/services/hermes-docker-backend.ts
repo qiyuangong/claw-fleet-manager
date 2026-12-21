@@ -277,11 +277,16 @@ export class HermesDockerBackend implements DeploymentBackend {
   }
 
   async revealToken(id: string): Promise<string> {
-    const config = await this.readInstanceConfig(id) as { gateway?: { auth?: { token?: unknown } } };
+    const config = await this.readInstanceConfig(id) as { gateway?: { auth?: { token?: unknown } } | null };
     const token = config.gateway?.auth?.token;
     if (typeof token === 'string' && token.trim()) {
       return token.trim();
     }
+
+    // Hermes Agent v1 stores the gateway API key in HERMES_HOME/.env.
+    const envToken = readHermesEnvValue(join(this.ensureInstanceHome(id), '.env'), 'API_SERVER_KEY');
+    if (envToken) return envToken;
+
     throw new Error(`Token not found for instance "${id}"`);
   }
 
@@ -409,4 +414,30 @@ function readable(path: string): boolean {
   } catch {
     return false;
   }
+}
+
+function readHermesEnvValue(path: string, key: string): string | undefined {
+  let raw: string;
+  try {
+    raw = readFileSync(path, 'utf-8');
+  } catch {
+    return undefined;
+  }
+
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const separator = trimmed.indexOf('=');
+    if (separator < 0 || trimmed.slice(0, separator) !== key) continue;
+    let value = trimmed.slice(separator + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"'))
+      || (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    return value.trim() || undefined;
+  }
+
+  return undefined;
 }

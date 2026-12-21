@@ -1,5 +1,6 @@
 // packages/server/src/services/profile-backend.ts
 import { spawn, execFile } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync, renameSync, existsSync, createReadStream, watch, openSync, closeSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
@@ -51,6 +52,7 @@ interface ProfileRegistry {
 
 type ProfileConfig = {
   gateway?: {
+    mode?: string;
     auth?: {
       mode?: string;
       token?: string;
@@ -66,6 +68,27 @@ type ProfileConfig = {
   };
   [key: string]: unknown;
 };
+
+export function isUnsupportedBaselineSetupError(error: unknown): boolean {
+  const stderr = typeof error === 'object' && error && 'stderr' in error
+    ? String((error as { stderr?: unknown }).stderr ?? '')
+    : '';
+  const message = `${error instanceof Error ? error.message : String(error)}\n${stderr}`;
+  return /unknown option ['"`]?--baseline\b/i.test(message)
+    || /unrecognized option ['"`]?--baseline\b/i.test(message)
+    || /unknown argument:?\s+--baseline\b/i.test(message);
+}
+
+export function ensureProfileGatewayAuth(config: ProfileConfig): void {
+  const gateway = config.gateway && typeof config.gateway === 'object' ? config.gateway : {};
+  config.gateway = gateway;
+  if (!gateway.mode) gateway.mode = 'local';
+  const auth = gateway.auth && typeof gateway.auth === 'object' ? gateway.auth : {};
+  gateway.auth = auth;
+  if (typeof auth.token === 'string' && auth.token.trim()) return;
+  auth.mode = 'token';
+  auth.token = randomBytes(32).toString('hex');
+}
 
 export class ProfileBackend implements DeploymentBackend {
   private registry: ProfileRegistry = { profiles: {}, nextPort: 0 };
@@ -289,10 +312,9 @@ export class ProfileBackend implements DeploymentBackend {
     const configDir = this.baseDir ? stateDir : join(this.cfg.configBaseDir, name);
     const configPath = join(configDir, 'openclaw.json');
 
-    // Run setup
-    await execFileAsync(this.binaryPath, ['--profile', name, 'setup'], {
-      env: this.profileEnv({ configPath, stateDir }),
-    });
+    // Current OpenClaw setup opens interactive onboarding unless --baseline is set.
+    // Older CLIs reject that flag, so fall back to the previous baseline `setup`.
+    await this.runProfileSetup(name, this.profileEnv({ configPath, stateDir }));
 
     await mkdir(configDir, { recursive: true });
     const rawConfig = readFileSync(configPath, 'utf-8');
@@ -305,6 +327,7 @@ export class ProfileBackend implements DeploymentBackend {
       Object.assign(nextConfig, opts.config);
     }
     nextConfig.agents.defaults.workspace = workspaceDir;
+    ensureProfileGatewayAuth(nextConfig);
 
     const tmpPath = `${configPath}.tmp`;
     writeFileSync(tmpPath, JSON.stringify(nextConfig, null, 2) + '\n', 'utf-8');
@@ -643,6 +666,15 @@ export class ProfileBackend implements DeploymentBackend {
     const fallback = await this.buildInstance(entry);
     this.cache = upsertCachedInstance(this.cache, previousId, fallback);
     return fallback;
+  }
+
+  private async runProfileSetup(name: string, env: NodeJS.ProcessEnv): Promise<void> {
+    try {
+      await execFileAsync(this.binaryPath, ['--profile', name, 'setup', '--baseline'], { env });
+    } catch (error) {
+      if (!isUnsupportedBaselineSetupError(error)) throw error;
+      await execFileAsync(this.binaryPath, ['--profile', name, 'setup'], { env });
+    }
   }
 
   private profileEnv(entry: Pick<ProfileEntry, 'configPath' | 'stateDir'>): NodeJS.ProcessEnv {

@@ -6,6 +6,13 @@
   "seedTestUser": false,
   "fleetDir": "/path/to/your/openclaw-fleet",
 
+  "_comment_hermes": "Optional — override the default Hermes Docker image (nousresearch/hermes-agent:latest)",
+  "_hermesDocker": {
+    "image": "nousresearch/hermes-agent:latest",
+    "mountPath": "/opt/data",
+    "env": {}
+  },
+
   "_comment_profiles": "Optional — add this block to enable profile (native openclaw --profile) instances",
   "_profiles": {
     "openclawBinary": "openclaw",

@@ -106,7 +106,7 @@ describe('ProfileBackend — registry', () => {
               workspace: '/Users/syslab/.openclaw/workspace',
             },
           },
-          gateway: { auth: { token: 'abc' } },
+          gateway: { mode: 'local' },
         });
       }
       throw Object.assign(new Error(), { code: 'ENOENT' });
@@ -134,6 +134,14 @@ describe('ProfileBackend — registry', () => {
     expect(writeCall).toBeTruthy();
     const written = JSON.parse(String(writeCall?.[1]));
     expect(written.agents.defaults.workspace).toBe('/tmp/states/rescue/workspace');
+    expect(written.gateway.auth.mode).toBe('token');
+    expect(written.gateway.auth.token).toMatch(/^[a-f0-9]{64}$/);
+    expect(childProcess.execFile).toHaveBeenCalledWith(
+      'openclaw',
+      ['--profile', 'rescue', 'setup', '--baseline'],
+      expect.any(Object),
+      expect.any(Function),
+    );
     expect(instance.runtime).toBe('openclaw');
     expect(instance.runtimeCapabilities.logs).toBe(true);
 

@@ -61,6 +61,15 @@
 
 Hermes 实例与 OpenClaw 实例共用同一集群列表；OpenClaw 专属功能对 Hermes 实例自动隐藏。
 
+## 支持的运行时
+
+已验证：
+
+- OpenClaw `2026.12.16` 的 Profile 与 Docker 实例
+- Hermes Agent `v1.0.8`，镜像为 `nousresearch/hermes-agent`
+
+Profile 模式使用宿主机上的 `openclaw` 可执行文件，因此该安装需要满足对应 OpenClaw 版本要求的 Node.js。新建 Hermes 实例默认使用 `nousresearch/hermes-agent:latest`。
+
 ## 截图
 
 <table>

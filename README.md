@@ -61,6 +61,15 @@ Use it when you want to:
 
 Hermes instances share the fleet list with OpenClaw instances; OpenClaw-only features are hidden automatically.
 
+## Supported runtimes
+
+Verified against:
+
+- OpenClaw `2026.12.16` for profile and Docker instances
+- Hermes Agent `v1.0.8` via `nousresearch/hermes-agent`
+
+Profile mode uses the host `openclaw` binary, so that install must satisfy the Node.js version required by the OpenClaw release. New Hermes instances default to `nousresearch/hermes-agent:latest`.
+
 ## Screenshots
 
 <table>

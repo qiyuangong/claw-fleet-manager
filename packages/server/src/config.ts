@@ -16,8 +16,10 @@ const profilesSchema = z.object({
   stopTimeoutMs: z.number().int().positive().default(10000),
 });
 
+export const DEFAULT_HERMES_DOCKER_IMAGE = 'nousresearch/hermes-agent:latest';
+
 const hermesDockerSchema = z.object({
-  image: z.string().default('ghcr.io/nousresearch/hermes-agent:latest'),
+  image: z.string().default(DEFAULT_HERMES_DOCKER_IMAGE),
   mountPath: z.string().default('/opt/data'),
   env: z.record(z.string(), z.string()).default({}),
 });
